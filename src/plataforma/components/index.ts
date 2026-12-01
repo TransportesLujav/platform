@@ -1,0 +1,6 @@
+export { PlataformaShell } from "@/plataforma/components/shell"
+export { PlataformaSidebar } from "@/plataforma/components/sidebar"
+export { PlataformaTopbar } from "@/plataforma/components/topbar"
+export { PlataformaBreadcrumbs } from "@/plataforma/components/breadcrumbs"
+export { CommandMenu } from "@/plataforma/components/command-menu"
+export { UserMenu } from "@/plataforma/components/user-menu"
