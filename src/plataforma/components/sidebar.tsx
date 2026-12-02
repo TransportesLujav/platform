@@ -6,7 +6,6 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { motion } from "framer-motion"
 import {
-  Clock3Icon,
   CommandIcon,
   MoonIcon,
   SearchIcon,
@@ -44,7 +43,6 @@ import {
   getGreeting,
   getNavigationForRole,
   getShiftLabel,
-  quickActions,
 } from "@/plataforma/lib/navigation"
 import type { AuthUser } from "@/types/auth"
 import { cn } from "@/lib/utils"
@@ -82,39 +80,39 @@ export function PlataformaSidebar({ user }: PlataformaSidebarProps) {
   const greeting = getGreeting()
   const shiftLabel = getShiftLabel()
   const firstName = user.name.trim().split(/\s+/)[0] || "equipo"
-
   const normalizedQuery = query.trim().toLowerCase()
 
   const filteredNavigation = useMemo(() => {
-    if (!normalizedQuery) {
-      return navigation
-    }
-
     return navigation
       .map((group) => ({
         ...group,
         items: group.items.filter((item) => {
-          const haystack = `${item.title} ${item.description ?? ""}`.toLowerCase()
+          // Si ya está en favoritos, no lo repetimos abajo (salvo al buscar).
+          if (!normalizedQuery && favorites.includes(item.href)) {
+            return false
+          }
+          if (!normalizedQuery) {
+            return true
+          }
+          const haystack =
+            `${item.title} ${item.description ?? ""}`.toLowerCase()
           return haystack.includes(normalizedQuery)
         }),
       }))
       .filter((group) => group.items.length > 0)
-  }, [navigation, normalizedQuery])
+  }, [navigation, normalizedQuery, favorites])
 
-  const visibleQuickActions = quickActions.filter((item) =>
-    allowedHrefs.includes(item.href)
-  )
-
-  const favoriteItems = favorites
+  // Favoritos primero; recientes solo si no están en favoritos ni son la página actual.
+  const pinnedItems = favorites
     .map((href) => findNavItem(href, user.role))
     .filter((item): item is NonNullable<typeof item> => Boolean(item))
 
   const recentItems = recent
     .map((href) => findNavItem(href, user.role))
     .filter((item): item is NonNullable<typeof item> => Boolean(item))
-    .filter((item) => !isPathActive(pathname, item.href))
     .filter((item) => !favorites.includes(item.href))
-    .slice(0, 3)
+    .filter((item) => !isPathActive(pathname, item.href))
+    .slice(0, 2)
 
   const workspaceLabel =
     user.workspaces.length > 0
@@ -187,34 +185,6 @@ export function PlataformaSidebar({ user }: PlataformaSidebarProps) {
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-          <SidebarGroupLabel>Operación</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <div className="grid grid-cols-2 gap-1.5 px-2">
-              {visibleQuickActions.slice(0, 4).map((item) => {
-                const active = isPathActive(pathname, item.href)
-                return (
-                  <Link
-                    key={`chip-${item.href}`}
-                    href={item.href}
-                    className={cn(
-                      "flex flex-col gap-1 rounded-lg border px-2.5 py-2 transition-colors",
-                      active
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-sidebar-border bg-background/60 text-foreground hover:bg-sidebar-accent"
-                    )}
-                  >
-                    <item.icon className="size-3.5" />
-                    <span className="text-[11px] font-medium leading-tight">
-                      {item.title}
-                    </span>
-                  </Link>
-                )
-              })}
-            </div>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
         {user.workspaces.length > 0 ? (
           <SidebarGroup className="group-data-[collapsible=icon]:hidden">
             <SidebarGroupLabel className="flex items-center gap-1.5">
@@ -236,30 +206,22 @@ export function PlataformaSidebar({ user }: PlataformaSidebarProps) {
               </div>
             </SidebarGroupContent>
           </SidebarGroup>
-        ) : (
-          <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-            <SidebarGroupLabel>Workspaces</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <p className="px-2 text-[11px] leading-4 text-muted-foreground">
-                Aún sin puertos asignados. Un admin puede configurarlos en
-                Equipo.
-              </p>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
+        ) : null}
 
-        {favoriteItems.length > 0 ? (
+        {(pinnedItems.length > 0 || recentItems.length > 0) &&
+        !normalizedQuery ? (
           <SidebarGroup>
-            <SidebarGroupLabel className="flex items-center gap-1.5">
-              <StarIcon className="size-3" />
-              Favoritos
+            <SidebarGroupLabel>
+              {pinnedItems.length > 0 ? "Favoritos" : "Recientes"}
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {favoriteItems.map((item) => {
+                {[...pinnedItems, ...recentItems].map((item) => {
                   const active = isPathActive(pathname, item.href)
+                  const favorited = isFavorite(item.href)
+
                   return (
-                    <SidebarMenuItem key={`fav-${item.href}`}>
+                    <SidebarMenuItem key={`pin-${item.href}`}>
                       <SidebarMenuButton
                         render={<Link href={item.href} />}
                         isActive={active}
@@ -270,15 +232,36 @@ export function PlataformaSidebar({ user }: PlataformaSidebarProps) {
                             "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
                         )}
                       >
+                        {active ? (
+                          <motion.span
+                            layoutId="sidebar-active"
+                            className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-primary"
+                            transition={{
+                              type: "spring",
+                              stiffness: 380,
+                              damping: 30,
+                            }}
+                          />
+                        ) : null}
                         <item.icon className="size-4" />
                         <span>{item.title}</span>
                       </SidebarMenuButton>
                       <SidebarMenuAction
                         showOnHover
-                        title="Quitar de favoritos"
+                        title={
+                          favorited
+                            ? "Quitar de favoritos"
+                            : "Agregar a favoritos"
+                        }
                         onClick={() => toggleFavorite(item.href)}
+                        className={cn(favorited && "opacity-100 text-primary")}
                       >
-                        <StarIcon className="size-3.5 fill-current text-primary" />
+                        <StarIcon
+                          className={cn(
+                            "size-3.5",
+                            favorited && "fill-current"
+                          )}
+                        />
                       </SidebarMenuAction>
                     </SidebarMenuItem>
                   )
@@ -288,39 +271,12 @@ export function PlataformaSidebar({ user }: PlataformaSidebarProps) {
           </SidebarGroup>
         ) : null}
 
-        {recentItems.length > 0 && !normalizedQuery ? (
-          <SidebarGroup>
-            <SidebarGroupLabel className="flex items-center gap-1.5">
-              <Clock3Icon className="size-3" />
-              Recientes
-            </SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {recentItems.map((item) => (
-                  <SidebarMenuItem key={`recent-${item.href}`}>
-                    <SidebarMenuButton
-                      render={<Link href={item.href} />}
-                      tooltip={item.description ?? item.title}
-                      className="text-muted-foreground"
-                    >
-                      <item.icon className="size-4" />
-                      <span>{item.title}</span>
-                    </SidebarMenuButton>
-                    <SidebarMenuAction
-                      showOnHover
-                      title="Agregar a favoritos"
-                      onClick={() => toggleFavorite(item.href)}
-                    >
-                      <StarIcon className="size-3.5" />
-                    </SidebarMenuAction>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+        {(pinnedItems.length > 0 ||
+          recentItems.length > 0 ||
+          user.workspaces.length > 0) &&
+        !normalizedQuery ? (
+          <SidebarSeparator className="mx-0" />
         ) : null}
-
-        <SidebarSeparator className="mx-0" />
 
         {filteredNavigation.length === 0 ? (
           <SidebarGroup className="group-data-[collapsible=icon]:hidden">

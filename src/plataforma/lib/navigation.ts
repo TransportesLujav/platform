@@ -69,27 +69,6 @@ export const mainNavigation: NavGroup[] = [
   },
 ]
 
-export const quickActions: NavItem[] = [
-  {
-    title: "Cotizar",
-    href: "/cotizacion",
-    icon: Calculator,
-    description: "Nueva cotización",
-  },
-  {
-    title: "Ruta CP",
-    href: "/cp",
-    icon: MapPinned,
-    description: "Consultar trayecto",
-  },
-  {
-    title: "Clientes",
-    href: "/clientes",
-    icon: ContactRound,
-    description: "Buscar cliente",
-  },
-]
-
 export function getNavigationForRole(role: UserRole): NavGroup[] {
   return mainNavigation
     .map((group) => ({

@@ -62,6 +62,8 @@ Módulo CP: Consulta de códigos postales de México (origen/destino), resoluci�
 
 Módulo Cotización: Precio = km de ruta × factor del formato cotizador Joel (`public/FORMATO COTIZADOR JOEL .xlsx`): Rabón $50/km (solo sencillo); Portacontenedor 20'/40' y Plataforma 40' $75/km sencillo o $110/km full.
 
+Módulo Clientes: Alta y consulta de clientes en cards (nombre, contacto, RFC, correo, teléfono, ciudad/estado, notas). Tabla `clients` en Supabase (`003_clients.sql`). Eliminar solo admin.
+
 4. Estructura de Carpetas Esperada
 
 src/
